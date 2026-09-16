@@ -47,14 +47,16 @@ function Fields({ rows, relays, className }: { rows: [string, string][]; relays?
 export function ContributionDetails({ contribution: c, relays }: { contribution: Contribution; relays?: string[] }) {
   const [open, setOpen] = useState(false);
   const rows = rowsFor(c);
+  // Inline, skip what the row's own sentence already says (the tagged profile, the tag coordinate).
+  const inline = rows.filter(([, v]) => v !== c.taggedRef && v !== c.tagCoord).slice(0, INLINE_FIELDS);
   const content = c.event.content?.trim();
-  const hasMore = rows.length > INLINE_FIELDS || !!content;
+  const hasMore = rows.length > inline.length || !!content;
   const when = new Date(c.created_at * 1000);
   return (
     <div className="mt-1 flex items-start gap-3 pl-9">
-      {rows.length > 0 && <Fields rows={rows.slice(0, INLINE_FIELDS)} relays={relays} className="min-w-0 flex-1 [&_dd]:truncate" />}
-      <Button size="sm" variant="ghost" className="h-6 shrink-0 gap-1 px-2 text-xs text-muted-foreground" onClick={() => setOpen(true)}>
-        <Info className="h-3.5 w-3.5" />{hasMore ? `Details (+${rows.length - INLINE_FIELDS + (content ? 1 : 0)})` : 'Details'}
+      {inline.length > 0 && <Fields rows={inline} relays={relays} className="min-w-0 flex-1 [&_dd]:truncate" />}
+      <Button size="sm" variant="ghost" className="ml-auto h-6 shrink-0 gap-1 px-2 text-xs text-muted-foreground" onClick={() => setOpen(true)}>
+        <Info className="h-3.5 w-3.5" />{hasMore ? `Details (+${rows.length - inline.length + (content ? 1 : 0)})` : 'Details'}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
