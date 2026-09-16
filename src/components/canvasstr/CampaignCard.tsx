@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { AuthorAvatar } from '@/components/AuthorAvatar';
+import { RankedAvatar } from './RankedAvatar';
 import { AuthorName } from '@/components/AuthorName';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,7 +8,6 @@ import { campaignNaddr } from '@/lib/naddr';
 import { campaignSlots, type Campaign } from '@/lib/canvasstr';
 import { classifyTarget } from '@/lib/contributions';
 import type { Score } from '@/lib/pov';
-import { RankBadge } from './RankBadge';
 
 const STATUS_TONE: Record<Campaign['status'], 'default' | 'secondary' | 'outline'> = {
   proposed: 'outline', funded: 'secondary', open: 'default', concluded: 'outline',
@@ -44,17 +43,15 @@ export function CampaignCard({ campaign: c, patronScore, arbiterScore, unranked 
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
           <span className="flex items-center gap-2">
-            <AuthorAvatar pubkey={c.patronPubkey} className="h-5 w-5" />
+            <RankedAvatar pubkey={c.patronPubkey} score={patronScore} unranked={unranked} className="h-6 w-6" />
             <AuthorName pubkey={c.patronPubkey} />
             <span className="text-muted-foreground">patron</span>
-            <RankBadge score={patronScore} unranked={unranked} />
           </span>
           {c.arbiterPubkey && (
             <span className="flex items-center gap-2">
-              <AuthorAvatar pubkey={c.arbiterPubkey} className="h-5 w-5" />
+              <RankedAvatar pubkey={c.arbiterPubkey} score={arbiterScore} unranked={unranked} className="h-6 w-6" />
               <AuthorName pubkey={c.arbiterPubkey} />
               <span className="text-muted-foreground">purser</span>
-              <RankBadge score={arbiterScore} unranked={unranked} />
             </span>
           )}
         </div>

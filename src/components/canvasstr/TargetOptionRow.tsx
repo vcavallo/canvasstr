@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { useTargetPreview } from '@/hooks/useTargetPreview';
 import type { TargetOption } from '@/lib/intent';
 import type { Score } from '@/lib/pov';
-import { RankBadge } from './RankBadge';
+import { RankedAvatar } from './RankedAvatar';
 
 /** One search result: plain-words description, author rank under the lens, lazy count. */
 export function TargetOptionRow({ option: o, score, relays, onPick, unranked }: { option: TargetOption; score?: Score; relays: string[]; onPick: () => void; unranked?: boolean }) {
@@ -19,7 +19,7 @@ export function TargetOptionRow({ option: o, score, relays, onPick, unranked }: 
         </span>
         <span className="text-sm text-muted-foreground">{o.what}</span>
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
-          by <AuthorName pubkey={o.author} /> <RankBadge score={score} unranked={unranked} />
+          by <RankedAvatar pubkey={o.author} score={score} unranked={unranked} className="h-5 w-5" /><AuthorName pubkey={o.author} />
           {o.description && <span className="line-clamp-1">· {o.description}</span>}
         </span>
       </button>

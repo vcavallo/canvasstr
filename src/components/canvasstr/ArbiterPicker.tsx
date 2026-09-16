@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label';
 import { useArbiterAnnouncements } from '@/hooks/useCatallax';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { toHexPubkey } from '@/lib/lensConfig';
-import { RankBadge } from './RankBadge';
+import { RankedAvatar } from './RankedAvatar';
 import { BecomeArbiterDialog } from './BecomeArbiterDialog';
 import type { Score } from '@/lib/pov';
 
@@ -31,8 +31,7 @@ export function ArbiterPicker({ value, onChange, scores }: { value?: ArbiterChoi
           <div key={a.id} className="flex items-center gap-2">
             <RadioGroupItem id={`arb-${a.id}`} value={`${a.arbiterPubkey}:33400:${a.arbiterPubkey}:${a.d}`} />
             <Label htmlFor={`arb-${a.id}`} className="flex items-center gap-2">
-              <AuthorName pubkey={a.arbiterPubkey} /> <span className="text-muted-foreground">{a.content.name}</span>
-              <RankBadge score={scores.get(a.arbiterPubkey)} />
+              <RankedAvatar pubkey={a.arbiterPubkey} score={scores.get(a.arbiterPubkey)} className="h-6 w-6" /><AuthorName pubkey={a.arbiterPubkey} /> <span className="text-muted-foreground">{a.content.name}</span>
             </Label>
           </div>
         ))}

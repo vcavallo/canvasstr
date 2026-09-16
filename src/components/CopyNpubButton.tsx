@@ -10,6 +10,7 @@ interface CopyNpubButtonProps {
   size?: 'default' | 'sm' | 'lg' | 'icon';
   variant?: 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link';
   showText?: boolean;
+  iconClassName?: string;
 }
 
 export function CopyNpubButton({ 
@@ -17,7 +18,8 @@ export function CopyNpubButton({
   className, 
   size = 'icon', 
   variant = 'ghost',
-  showText = false 
+  showText = false,
+  iconClassName,
 }: CopyNpubButtonProps) {
   const { toast } = useToast();
 
@@ -37,8 +39,9 @@ export function CopyNpubButton({
       onClick={handleCopy}
       className={cn('shrink-0', className)}
       title="Copy npub"
+      aria-label="Copy npub"
     >
-      <Copy className="h-4 w-4" />
+      <Copy className={cn('h-4 w-4', iconClassName)} />
       {showText && <span className="ml-1">Copy</span>}
     </Button>
   );

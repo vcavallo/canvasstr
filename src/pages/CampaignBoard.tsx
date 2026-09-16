@@ -11,9 +11,10 @@ import { tallyVotes } from '@/lib/votes';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { ArbiterPanel, ArbiterRowControls } from '@/components/canvasstr/ArbiterActions';
 import { useArbiterActions } from '@/hooks/useArbiterActions';
-import { RankBadge } from '@/components/canvasstr/RankBadge';
-import { AuthorAvatar } from '@/components/AuthorAvatar';
-import { AuthorName } from '@/components/AuthorName';
+import { PubkeyChip } from '@/components/canvasstr/PubkeyChip';
+import { BoardControls } from '@/components/canvasstr/BoardControls';
+import { useLocalStorage } from '@/hooks/useLocalStorage';
+import { applyBoardView, DEFAULT_BOARD_VIEW, type BoardView } from '@/lib/boardView';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -37,11 +38,13 @@ export default function CampaignBoard() {
   const { ledger, votes, eose, relays: boardRelays } = useCampaignBoard(campaign, activeRelays);
   const { user } = useCurrentUser();
   const voterPubkeys = useMemo(() => [...new Set(votes.map((v) => v.pubkey))], [votes]);
-  const { lens, minRank } = useLens();
+  const { lens, minRank, setMinRank } = useLens();
+  const [view, setView] = useLocalStorage<BoardView>('canvasstr:board-view', DEFAULT_BOARD_VIEW);
   const purser = useArbiterActions(campaign ?? FALLBACK, ledger);
   const pubkeys = useMemo(() => [
     campaign?.patronPubkey ?? '', campaign?.arbiterPubkey ?? '',
-    ...(ledger?.rows.map((r) => r.contribution.pubkey) ?? []),
+    ...(ledger?.rows.flatMap((r) => [r.contribution.pubkey, r.contribution.taggedRef ?? '']) ?? []), // tagged profiles too: a low-rank target under a familiar name is how an impostor tagging shows
+    ...(ledger?.prior.flatMap((c) => [c.pubkey, c.taggedRef ?? '']) ?? []),
     ...voterPubkeys,
   ].filter(Boolean), [campaign, ledger, voterPubkeys]);
   const ranks = useRanks(lens, pubkeys);
@@ -57,7 +60,9 @@ export default function CampaignBoard() {
   }
 
   const rows = ledger?.rows ?? [];
-  const shownRows = lens.source === 'author' ? rows.filter((r) => r.contribution.pubkey === lens.author) : rows;
+  const lensRows = lens.source === 'author' ? rows.filter((r) => r.contribution.pubkey === lens.author) : rows;
+  const ranked = !unranked && !!ranks.data;
+  const shownRows = applyBoardView(lensRows, view, { scores, minRank, tallies, weighted, ranked });
   const paidPct = ledger && ledger.slots > 0 ? Math.round((ledger.paid / ledger.slots) * 100) : 0;
 
   return (
@@ -71,8 +76,8 @@ export default function CampaignBoard() {
         <p className="text-muted-foreground">{campaign.content.description}</p>
         {campaign.content.requirements && <p className="text-sm"><span className="font-medium">Requirements:</span> {campaign.content.requirements}</p>}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-          <span className="flex items-center gap-2"><AuthorAvatar pubkey={campaign.patronPubkey} className="h-5 w-5" /><AuthorName pubkey={campaign.patronPubkey} /> <span className="text-muted-foreground">patron</span><RankBadge score={scores.get(campaign.patronPubkey)} unranked={unranked} /></span>
-          {campaign.arbiterPubkey && <span className="flex items-center gap-2"><AuthorAvatar pubkey={campaign.arbiterPubkey} className="h-5 w-5" /><AuthorName pubkey={campaign.arbiterPubkey} /> <span className="text-muted-foreground">purser</span><RankBadge score={scores.get(campaign.arbiterPubkey)} unranked={unranked} /></span>}
+          <PubkeyChip pubkey={campaign.patronPubkey} score={scores.get(campaign.patronPubkey)} unranked={unranked} avatarClassName="h-6 w-6" /><span className="text-muted-foreground">patron</span>
+          {campaign.arbiterPubkey && <><PubkeyChip pubkey={campaign.arbiterPubkey} score={scores.get(campaign.arbiterPubkey)} unranked={unranked} avatarClassName="h-6 w-6" /><span className="text-muted-foreground">purser</span></>}
         </div>
         <div className="flex flex-wrap gap-1">
           {campaign.targets.map((t) => <Badge key={t.z} variant="outline" className="font-mono text-xs">{t.z}</Badge>)}
@@ -97,14 +102,16 @@ export default function CampaignBoard() {
 
       <div className="mb-2 flex items-baseline justify-between">
         <div className="flex items-center gap-3"><h3 className="font-medium">Contributions</h3><ContributeItemDialog campaign={campaign} relays={activeRelays} /><TagProfileDialog campaign={campaign} relays={activeRelays} /></div>
-        <span className="text-sm text-muted-foreground">{eose ? `${shownRows.length} so far` : 'listening…'}</span>
+        <span className="text-sm text-muted-foreground">{eose ? `${lensRows.length} so far` : 'listening…'}</span>
       </div>
-      {eose && shownRows.length === 0 && <p className="text-muted-foreground">Nothing yet. Contributions appear here the moment they hit the relays.</p>}
+      <div className="mb-3"><BoardControls view={view} onChange={setView} minRank={minRank} setMinRank={setMinRank} ranked={ranked} hidden={lensRows.length - shownRows.length} /></div>
+      {eose && lensRows.length === 0 && <p className="text-muted-foreground">Nothing yet. Contributions appear here the moment they hit the relays.</p>}
+      {eose && lensRows.length > 0 && shownRows.length === 0 && <p className="text-muted-foreground">Every contribution is hidden by the current filters.</p>}
       <ul className="space-y-2">
         {shownRows.map((row) => {
           const dim = !unranked && (!!lens.provider || !!lens.observer) && !!ranks.data && !passesLens(scores, row.contribution.pubkey, minRank) && row.status === 'candidate';
           return (
-            <BoardRow key={row.contribution.ref} row={row} score={scores.get(row.contribution.pubkey)} unranked={unranked} dim={dim} relays={boardRelays} arbiterView={purser.isArbiter}
+            <BoardRow key={row.contribution.ref} row={row} scores={scores} unranked={unranked} dim={dim} relays={boardRelays} arbiterView={purser.isArbiter}
               votes={<VoteButtons contribution={row.contribution} tally={tallies.get(row.contribution.ref)} relays={boardRelays} weighted={weighted} />}>
               <ArbiterRowControls row={row} a={purser} campaign={campaign} />
             </BoardRow>
@@ -117,9 +124,8 @@ export default function CampaignBoard() {
           <ul className="mt-2 divide-y">
             {ledger.prior.map((c) => (
               <li key={c.ref} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
-                <AuthorAvatar pubkey={c.pubkey} className="h-5 w-5" relays={boardRelays} />
-                <AuthorName pubkey={c.pubkey} relays={boardRelays} />
-                <span className="min-w-0 flex-1 truncate" title={c.ref}>{c.kindOfContribution === 'profile-tag' && c.taggedRef ? <>tagged <span className="inline-flex items-center gap-1 align-middle"><AuthorAvatar pubkey={c.taggedRef} className="h-5 w-5" relays={boardRelays} /><AuthorName pubkey={c.taggedRef} relays={boardRelays} className="font-medium" /></span></> : c.label}</span>
+                <PubkeyChip pubkey={c.pubkey} score={scores.get(c.pubkey)} unranked={unranked} relays={boardRelays} avatarClassName="h-5 w-5" />
+                <span className="min-w-0 flex-1 truncate" title={c.ref}>{c.kindOfContribution === 'profile-tag' && c.taggedRef ? <>tagged <PubkeyChip pubkey={c.taggedRef} score={scores.get(c.taggedRef)} unranked={unranked} relays={boardRelays} avatarClassName="h-5 w-5" nameClassName="font-medium" /></> : c.label}</span>
                 <time className="text-xs text-muted-foreground" dateTime={new Date(c.created_at * 1000).toISOString()}>{new Date(c.created_at * 1000).toLocaleDateString()}</time>
               </li>
             ))}
