@@ -56,6 +56,7 @@ export function PatronActions({ campaign }: { campaign: Campaign }) {
   const coord = campaignCoord(campaign);
   const crowd = campaign.fundingType === 'crowdfunding';
   const progress = goalData?.progress;
+  const remainingSats = progress ? Math.max(0, progress.targetSats - progress.raisedSats) : undefined;
 
   const republish = async (patch: Partial<ReturnType<typeof campaignToInput>>, msg: string) => {
     try {
@@ -97,7 +98,8 @@ export function PatronActions({ campaign }: { campaign: Campaign }) {
   const contribute = () => {
     if (!campaign.arbiterPubkey || !campaign.goalId) return;
     setPay({
-      recipientPubkey: campaign.arbiterPubkey, amountSats: Math.min(1000, parseInt(campaign.amount, 10)), eventId: campaign.goalId, relays,
+      recipientPubkey: campaign.arbiterPubkey, amountSats: Math.min(1000, remainingSats || parseInt(campaign.amount, 10)), eventId: campaign.goalId, relays,
+      chooseAmount: true,
       extraTags: [['a', coord]], title: 'Contribute to the escrow', description: 'Sats go to the purser, who pays canvassers from them.',
     });
   };
@@ -168,7 +170,7 @@ export function PatronActions({ campaign }: { campaign: Campaign }) {
         )}
         {campaign.status === 'open' && <p className="text-muted-foreground">Open. Canvassers' contributions are being judged by the purser.</p>}
         {deleteControl}
-        <PayDialog request={pay} onReceipt={(r) => { setPay(null); if (!crowd) void markFunded(r); }} onClose={() => setPay(null)} />
+        <PayDialog request={pay} remainingSats={remainingSats} onReceipt={(r) => { setPay(null); if (!crowd) void markFunded(r); }} onClose={() => setPay(null)} />
       </CardContent>
     </Card>
   );

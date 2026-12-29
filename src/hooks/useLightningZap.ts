@@ -11,6 +11,7 @@ import {
   buildZapRequest,
   lightningAddressToLnurlPayUrl,
   validateZapAmount,
+  type LnurlPayParams,
 } from '@/lib/zap';
 
 function getWebLN(): WebLNProvider | undefined {
@@ -57,15 +58,12 @@ export function useLightningZap() {
   );
 
   /**
-   * Resolve the recipient's LNURL, validate the amount, sign the zap request, and
-   * fetch a real bolt11 invoice. Throws a human-readable Error on any failure (the
-   * "no Lightning address" message is surfaced honestly by the dialog).
+   * Resolve the recipient's LNURL-pay endpoint: its callback and the amounts it accepts.
+   * Requests no invoice. Throws a human-readable Error on any failure.
    */
-  const prepareInvoice = useCallback(
-    async (args: PrepareInvoiceArgs): Promise<{ invoice: string; zapRequestId: string }> => {
-      if (!user?.signer) throw new Error('Log in to pay.');
-
-      const address = await getLightningAddress(args.recipientPubkey);
+  const fetchPayParams = useCallback(
+    async (recipientPubkey: string): Promise<LnurlPayParams & { callback: string }> => {
+      const address = await getLightningAddress(recipientPubkey);
       if (!address) {
         throw new Error(
           'The recipient has no Lightning address (lud16/lud06) in their profile, so sats cannot be sent yet.',
@@ -75,22 +73,31 @@ export function useLightningZap() {
       const lnurlUrl = lightningAddressToLnurlPayUrl(address);
       const res = await fetch(lnurlUrl).catch(() => { throw new Error(`Couldn't reach the recipient's Lightning service at ${address}.`); });
       if (!res.ok) throw new Error(`Couldn't reach the recipient's Lightning service (${res.status}).`);
-      const params = (await res.json()) as {
-        tag?: string;
-        callback?: string;
-        minSendable?: number;
-        maxSendable?: number;
-        allowsNostr?: boolean;
-      };
+      const params = (await res.json()) as Partial<LnurlPayParams> & { tag?: string; callback?: string };
       if (params.tag !== 'payRequest' || !params.callback) {
         throw new Error("The recipient's Lightning address isn't a valid LNURL-pay endpoint.");
       }
-
-      const check = validateZapAmount(args.amountSats, {
+      return {
+        callback: params.callback,
         minSendable: params.minSendable ?? 0,
         maxSendable: params.maxSendable ?? 0,
         allowsNostr: params.allowsNostr,
-      });
+      };
+    },
+    [getLightningAddress],
+  );
+
+  /**
+   * Resolve the recipient's LNURL, validate the amount, sign the zap request, and
+   * fetch a real bolt11 invoice. Throws a human-readable Error on any failure (the
+   * "no Lightning address" message is surfaced honestly by the dialog).
+   */
+  const prepareInvoice = useCallback(
+    async (args: PrepareInvoiceArgs): Promise<{ invoice: string; zapRequestId: string }> => {
+      if (!user?.signer) throw new Error('Log in to pay.');
+
+      const params = await fetchPayParams(args.recipientPubkey);
+      const check = validateZapAmount(args.amountSats, params);
       if (!check.ok) throw new Error(check.reason);
 
       const zapRequest = buildZapRequest(args);
@@ -116,7 +123,7 @@ export function useLightningZap() {
 
       return { invoice: invData.pr, zapRequestId: signed.id };
     },
-    [user, getLightningAddress],
+    [user, fetchPayParams],
   );
 
   /** Pay an invoice via a browser Lightning wallet, if one is present (additive). */
@@ -173,6 +180,7 @@ export function useLightningZap() {
   );
 
   return {
+    fetchPayParams,
     prepareInvoice,
     findReceipt,
     payWithWebLN,

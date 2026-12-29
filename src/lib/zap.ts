@@ -77,6 +77,17 @@ export interface LnurlPayParams {
   allowsNostr?: boolean;
 }
 
+/**
+ * Read a typed amount as whole sats: digits, optionally with thousands commas
+ * ("2500", "2,500"). Null for anything else, including fractions and zero. Pure.
+ */
+export function parseSatAmount(text: string): number | null {
+  const t = text.trim();
+  if (!/^(\d+|\d{1,3}(,\d{3})+)$/.test(t)) return null;
+  const sats = Number(t.replace(/,/g, ''));
+  return Number.isSafeInteger(sats) && sats > 0 ? sats : null;
+}
+
 /** Validate a sat amount against an LNURL-pay endpoint's constraints. Pure. */
 export function validateZapAmount(
   amountSats: number,
@@ -90,10 +101,10 @@ export function validateZapAmount(
     return { ok: false, reason: 'Enter a positive amount of sats.' };
   }
   if (msat < lnurl.minSendable) {
-    return { ok: false, reason: `Minimum is ${Math.ceil(lnurl.minSendable / 1000)} sats.` };
+    return { ok: false, reason: `Minimum is ${Math.ceil(lnurl.minSendable / 1000).toLocaleString()} sats.` };
   }
   if (msat > lnurl.maxSendable) {
-    return { ok: false, reason: `Maximum is ${Math.floor(lnurl.maxSendable / 1000)} sats.` };
+    return { ok: false, reason: `Maximum is ${Math.floor(lnurl.maxSendable / 1000).toLocaleString()} sats.` };
   }
   return { ok: true };
 }

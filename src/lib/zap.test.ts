@@ -5,6 +5,7 @@ import {
   buildZapRequest,
   validateZapAmount,
   buildInvoiceUrl,
+  parseSatAmount,
   extractGoalRelays,
 } from './zap';
 
@@ -109,6 +110,18 @@ describe('validateZapAmount', () => {
 
   it('rejects when the endpoint does not support nostr zaps', () => {
     expect(validateZapAmount(500, { ...lnurl, allowsNostr: false }).ok).toBe(false);
+  });
+});
+
+describe('parseSatAmount', () => {
+  it('reads whole sats, with or without thousands commas', () => {
+    expect(parseSatAmount('1')).toBe(1);
+    expect(parseSatAmount(' 2500 ')).toBe(2500);
+    expect(parseSatAmount('1,250,000')).toBe(1250000);
+  });
+
+  it('rejects anything that is not a positive whole number of sats', () => {
+    for (const t of ['', '0', '-5', '1.5', '1,5', '1e3', '0x10', 'abc', '9'.repeat(20)]) expect(parseSatAmount(t)).toBeNull();
   });
 });
 

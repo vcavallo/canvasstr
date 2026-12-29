@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-29 — Crowdfund "Contribute" asks for the amount before requesting an invoice (it was fixed at 1,000 sats), and checks it against the range the purser's Lightning service accepts.
 - 2026-09-09 — Role rename in the UI: the arbiter is the **purser**. Wire format unchanged.
 - 2026-09-09 — The purser's own duplicate of an existing entry (co-tagging on accept) folds into that row as a "purser co-signed" badge instead of appearing as a second row.
 
